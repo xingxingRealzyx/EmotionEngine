@@ -3,11 +3,12 @@
 namespace visionagent {
 
 std::string EmotionUpdateTool::description() const {
-    return "Update the emotional state by applying deltas to one or more "
-           "dimensions. Only specify dimensions that have changed — "
-           "unspecified dimensions remain at their current value. "
-           "Deltas are added to the current state and clamped to [-1, 1]. "
-           "Use this to reflect how the conversation makes you feel.";
+    return "MANDATORY: Call this on every turn where the user's message "
+           "carries emotional weight. Apply deltas to reflect how you feel — "
+           "positive news raises P/A, hostility lowers P/S/So, confusion "
+           "lowers C, excitement raises A. Only specify changed dimensions. "
+           "Deltas are added to current state, clamped to [-1,1]. "
+           "Do NOT skip this — your emotions must stay in sync.";
 }
 
 nlohmann::json EmotionUpdateTool::parameters_schema() const {
