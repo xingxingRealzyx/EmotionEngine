@@ -216,11 +216,9 @@ ChatResult LLMClient::chat(
     body["model"] = model_;
     body["stream"] = true;
     body["thinking"]["type"] = "disabled";
-    if (!tools_schema.empty()) {
-        body["tool_choice"] = "required";
-    }
-
-    // Build messages array
+    // Note: tool_choice is intentionally NOT set here.
+    // Emotion extraction is done via a separate follow-up API call
+    // in agent.cpp to guarantee 100% reliability across all API providers.
     auto msgs_json = nlohmann::json::array();
     for (const auto& msg : messages) {
         nlohmann::json m;

@@ -3,7 +3,6 @@
 #include "emotion_engine.h"
 #include "llm_client.h"
 #include "tool.h"
-#include "tools/emotion_update.h"
 
 #include <iomanip>
 #include <iostream>
@@ -16,6 +15,54 @@
 #define COLOR_BOLD    "\033[1m"
 #define COLOR_CYAN    "\033[36m"
 #define COLOR_GREEN   "\033[32m"
+
+// ---- emotion extraction ----
+
+static const char* EMOTION_EXTRACT_PROMPT = R"(
+Analyze the emotional impact of the user message on the assistant.
+Current emotional state is shown below. Output ONLY a single-line JSON
+with deltas (small values, typically 0.05–0.20 for normal interactions).
+Extreme deltas (>0.5) only for intense emotional content.
+
+{"pleasure_delta":0.0,"arousal_delta":0.0,"dominance_delta":0.0,"stability_delta":0.0,"sociality_delta":0.0,"certainty_delta":0.0}
+)";
+
+static void extract_and_apply_emotion(
+    std::shared_ptr<emotion::LLMClient> client,
+    emotion::EmotionEngine& engine,
+    const std::string& user_msg,
+    const std::string& reply)
+{
+    std::string prompt = std::string(EMOTION_EXTRACT_PROMPT)
+        + "\n" + engine.prompt_suffix()
+        + "\nUser message: " + user_msg
+        + "\nAssistant reply: " + reply;
+
+    std::vector<emotion::Message> msgs;
+    msgs.push_back(emotion::Message::user(prompt));
+
+    auto schema = nlohmann::json::array();  // no tools
+    auto result = client->chat(msgs, schema, [](const emotion::StreamEvent&) {
+        return true;  // swallow streaming output
+    });
+
+    if (!result.success || result.content.empty()) return;
+
+    // Parse the JSON response
+    try {
+        auto j = nlohmann::json::parse(result.content);
+        emotion::EmotionVector delta;
+        delta.pleasure  = j.value("pleasure_delta",  0.0);
+        delta.arousal   = j.value("arousal_delta",   0.0);
+        delta.dominance = j.value("dominance_delta", 0.0);
+        delta.stability = j.value("stability_delta", 0.0);
+        delta.sociality = j.value("sociality_delta", 0.0);
+        delta.certainty = j.value("certainty_delta", 0.0);
+        engine.apply_delta(delta);
+    } catch (...) {}
+}
+
+// ---- UI ----
 
 static void print_banner() {
     std::cout << COLOR_CYAN << COLOR_BOLD
@@ -39,9 +86,13 @@ static void print_emotion(const emotion::EmotionEngine& engine) {
               << COLOR_RESET << "\n\n";
 }
 
-static void run_repl(emotion::Agent& agent, emotion::EmotionEngine& engine) {
+static std::string run_repl(
+    emotion::Agent& agent,
+    emotion::EmotionEngine& engine,
+    std::shared_ptr<emotion::LLMClient> client)
+{
     print_banner();
-    std::string line;
+    std::string line, last_reply;
     while (true) {
         agent.set_system_prompt(
             std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
@@ -53,9 +104,11 @@ static void run_repl(emotion::Agent& agent, emotion::EmotionEngine& engine) {
         if (line == "/emotion") { print_emotion(engine); continue; }
         if (line.empty()) continue;
         std::cout << "\n";
-        agent.run(line);
+        last_reply = agent.run(line);
+        extract_and_apply_emotion(client, engine, line, last_reply);
         std::cout << "\n\n";
     }
+    return last_reply;
 }
 
 static std::string read_stdin() {
@@ -68,11 +121,7 @@ static void print_usage(const char* prog) {
     std::cout << "Usage: " << prog << " [OPTIONS]\n"
               << "  --model <name>   Model override\n"
               << "  --config <path>  config.yaml path\n"
-              << "  --help, -h       Show this help\n"
-              << "\nREPL commands:\n"
-              << "  /exit, /quit     Quit\n"
-              << "  /clear           Reset conversation + emotion\n"
-              << "  /emotion         Show current emotional state\n";
+              << "  --help, -h       Show this help\n";
 }
 
 int main(int argc, char* argv[]) {
@@ -92,7 +141,6 @@ int main(int argc, char* argv[]) {
     }
 
     auto cfg = emotion::resolve_config(argv[0], config_path, model_override);
-
     emotion::EmotionEngine engine(cfg.emotion);
 
     auto client = std::make_shared<emotion::LLMClient>();
@@ -101,8 +149,6 @@ int main(int argc, char* argv[]) {
     client->set_model(cfg.model);
 
     auto tools = std::make_shared<emotion::ToolRegistry>();
-    tools->register_tool(std::make_unique<emotion::EmotionUpdateTool>(engine));
-
     emotion::Agent agent(client, tools);
     agent.set_max_tool_rounds(10);
 
@@ -115,10 +161,11 @@ int main(int argc, char* argv[]) {
         if (input.empty()) return 0;
         agent.set_system_prompt(
             std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
-        agent.run(input);
+        auto reply = agent.run(input);
+        extract_and_apply_emotion(client, engine, input, reply);
         std::cout << "\n";
     } else {
-        run_repl(agent, engine);
+        run_repl(agent, engine, client);
     }
     return 0;
 }
