@@ -1,0 +1,98 @@
+#include "agent.h"
+#include "config.h"
+#include "llm_client.h"
+#include "tool.h"
+
+#include <iostream>
+#include <sstream>
+#include <cstdlib>
+#include <cstring>
+#include <unistd.h>
+
+#define COLOR_RESET   "\033[0m"
+#define COLOR_BOLD    "\033[1m"
+#define COLOR_CYAN    "\033[36m"
+#define COLOR_GREEN   "\033[32m"
+
+static void print_banner() {
+    std::cout << COLOR_CYAN << COLOR_BOLD
+              << "╔══════════════════════════════════╗\n"
+              << "║       EmotionEngine v0.1.0       ║\n"
+              << "║   Affective Computing for Robots ║\n"
+              << "╚══════════════════════════════════╝\n"
+              << COLOR_RESET << "\n"
+              << "Type /exit to quit, /clear to reset\n\n";
+}
+
+static void run_repl(visionagent::Agent& agent) {
+    print_banner();
+    std::string line;
+    while (true) {
+        std::cout << COLOR_GREEN "> " COLOR_RESET << std::flush;
+        if (!std::getline(std::cin, line)) break;
+        if (line == "/exit" || line == "/quit") { std::cout << "Goodbye.\n"; break; }
+        if (line == "/clear") { agent.reset(); std::cout << "Cleared.\n"; continue; }
+        if (line.empty()) continue;
+        std::cout << "\n";
+        agent.run(line);
+        std::cout << "\n\n";
+    }
+}
+
+static std::string read_stdin() {
+    std::ostringstream oss;
+    oss << std::cin.rdbuf();
+    return oss.str();
+}
+
+static void print_usage(const char* prog) {
+    std::cout << "Usage: " << prog << " [OPTIONS]\n"
+              << "  --model <name>   Model override\n"
+              << "  --config <path>  config.yaml path\n"
+              << "  --help, -h       Show this help\n";
+}
+
+int main(int argc, char* argv[]) {
+    std::string model_override, config_path;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--model") == 0 && i + 1 < argc)
+            model_override = argv[++i];
+        else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc)
+            config_path = argv[++i];
+        else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            print_usage(argv[0]); return 0;
+        } else {
+            std::cerr << "Unknown option: " << argv[i] << "\n";
+            print_usage(argv[0]); return 1;
+        }
+    }
+
+    auto cfg = visionagent::resolve_config(argv[0], config_path, model_override);
+
+    auto client = std::make_shared<visionagent::LLMClient>();
+    client->set_api_key(cfg.api_key);
+    client->set_base_url(cfg.base_url);
+    client->set_model(cfg.model);
+
+    auto tools = std::make_shared<visionagent::ToolRegistry>();
+    // Tools will be registered by the emotion engine
+
+    visionagent::Agent agent(client, tools);
+    agent.set_system_prompt(visionagent::DEFAULT_SYSTEM_PROMPT);
+    agent.set_max_tool_rounds(10);
+
+    bool is_pipe = !isatty(STDIN_FILENO);
+    if (is_pipe) {
+        std::string input = read_stdin();
+        if (input.empty()) return 0;
+        while (!input.empty() && (input.back() == '\n' || input.back() == '\r'))
+            input.pop_back();
+        if (input.empty()) return 0;
+        agent.run(input);
+        std::cout << "\n";
+    } else {
+        run_repl(agent);
+    }
+    return 0;
+}
