@@ -43,7 +43,6 @@ static void run_repl(visionagent::Agent& agent, visionagent::EmotionEngine& engi
     print_banner();
     std::string line;
     while (true) {
-        // Inject current emotion into system prompt each round
         agent.set_system_prompt(
             std::string(visionagent::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
 
@@ -94,16 +93,13 @@ int main(int argc, char* argv[]) {
 
     auto cfg = visionagent::resolve_config(argv[0], config_path, model_override);
 
-    // Emotion engine
     visionagent::EmotionEngine engine(cfg.emotion);
 
-    // LLM client
     auto client = std::make_shared<visionagent::LLMClient>();
     client->set_api_key(cfg.api_key);
     client->set_base_url(cfg.base_url);
     client->set_model(cfg.model);
 
-    // Tool registry — register emotion_update
     auto tools = std::make_shared<visionagent::ToolRegistry>();
     tools->register_tool(std::make_unique<visionagent::EmotionUpdateTool>(engine));
 

@@ -47,7 +47,6 @@ std::vector<Message> Agent::execute_tools(const std::vector<ToolCall>& tool_call
 
         std::string output = tools_->execute(tc.name, args);
 
-        // Preview first few lines
         std::istringstream stream(output);
         std::string line;
         int preview_lines = 0;
@@ -83,9 +82,6 @@ std::string Agent::run(const std::string& user_input) {
                     std::cout << event.text << std::flush;
                     break;
                 case StreamEventType::FINISH:
-                    if (event.finish_reason == "tool_calls") {
-                        std::cout << "\n\033[33m[Calling tools...]\033[0m\n";
-                    }
                     break;
                 default:
                     break;
@@ -99,7 +95,25 @@ std::string Agent::run(const std::string& user_input) {
             break;
         }
 
-        if (result.tool_calls.empty()) {
+        // Separate emotion_update from other tool calls
+        std::vector<ToolCall> real_tools;
+        for (const auto& tc : result.tool_calls) {
+            if (tc.name == "emotion_update") {
+                // Silently execute and apply — no UI, no tool_result roundtrip
+                try {
+                    nlohmann::json args;
+                    if (!tc.arguments.empty()) {
+                        args = nlohmann::json::parse(tc.arguments);
+                    }
+                    tools_->execute("emotion_update", args);
+                } catch (...) {}
+            } else {
+                real_tools.push_back(tc);
+            }
+        }
+
+        // If only emotion_update was called, accept text as final response
+        if (real_tools.empty()) {
             if (!result.content.empty()) {
                 history_.push_back(Message::assistant(result.content));
                 final_response = result.content;
@@ -107,11 +121,11 @@ std::string Agent::run(const std::string& user_input) {
             break;
         }
 
-        Message assistant_msg = Message::assistant_tool_calls(result.tool_calls, result.content);
+        Message assistant_msg = Message::assistant_tool_calls(real_tools, result.content);
         history_.push_back(assistant_msg);
         llm_messages.push_back(assistant_msg);
 
-        auto tool_results = execute_tools(result.tool_calls);
+        auto tool_results = execute_tools(real_tools);
         for (const auto& tr : tool_results) {
             history_.push_back(tr);
             llm_messages.push_back(tr);
