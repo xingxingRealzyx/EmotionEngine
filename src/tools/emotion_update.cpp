@@ -3,12 +3,11 @@
 namespace visionagent {
 
 std::string EmotionUpdateTool::description() const {
-    return "MANDATORY: Call this on every turn where the user's message "
-           "carries emotional weight. Apply deltas to reflect how you feel — "
-           "positive news raises P/A, hostility lowers P/S/So, confusion "
-           "lowers C, excitement raises A. Only specify changed dimensions. "
-           "Deltas are added to current state, clamped to [-1,1]. "
-           "Do NOT skip this — your emotions must stay in sync.";
+    return "ALWAYS call alongside your text reply. Apply deltas reflecting "
+           "how the user's message makes you feel. "
+           "Positive → raise P/A. Hostility → lower P/S/So. "
+           "Confusion → lower C. Excitement → raise A. Sadness → lower P/A. "
+           "Only specify changed dimensions. Clamped to [-1,1].";
 }
 
 nlohmann::json EmotionUpdateTool::parameters_schema() const {

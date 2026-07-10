@@ -216,7 +216,9 @@ ChatResult LLMClient::chat(
     body["model"] = model_;
     body["stream"] = true;
     body["thinking"]["type"] = "disabled";
-    body["tool_choice"] = "required";
+    if (!tools_schema.empty()) {
+        body["tool_choice"] = "required";
+    }
 
     // Build messages array
     auto msgs_json = nlohmann::json::array();
