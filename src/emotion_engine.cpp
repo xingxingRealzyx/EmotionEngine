@@ -31,7 +31,7 @@ void EmotionEngine::apply_delta(const EmotionVector& delta) {
 
     // Print delta for each changed dimension
     std::ostringstream oss;
-    oss << "\n\033[35m[Emotion]\033[0m ";
+    oss << "\n\n\033[35m[Emotion]\033[0m ";
 
     auto apply = [&](const char* label, double& current, double d) {
         if (d == 0.0) return;
@@ -48,7 +48,7 @@ void EmotionEngine::apply_delta(const EmotionVector& delta) {
     apply("So", current_.sociality, delta.sociality);
     apply("C", current_.certainty, delta.certainty);
 
-    std::cout << oss.str() << "\n";
+    std::cout << oss.str() << "\n" << std::flush;
 }
 
 double EmotionEngine::decay(double current, double baseline, double rate, double minutes) {
