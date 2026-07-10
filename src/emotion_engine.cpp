@@ -4,6 +4,7 @@
 #include <cmath>
 #include <ctime>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 
 namespace visionagent {
@@ -17,22 +18,37 @@ EmotionEngine::EmotionEngine(const EmotionConfig& config)
 }
 
 void EmotionEngine::apply_delta(const EmotionVector& delta) {
-    if (delta.pleasure != 0.0 || delta.arousal != 0.0 ||
-        delta.dominance != 0.0 || delta.stability != 0.0 ||
-        delta.sociality != 0.0 || delta.certainty != 0.0) {
-        last_updated_ = std::chrono::steady_clock::now();
-    }
+    bool changed = delta.pleasure != 0.0 || delta.arousal != 0.0 ||
+                   delta.dominance != 0.0 || delta.stability != 0.0 ||
+                   delta.sociality != 0.0 || delta.certainty != 0.0;
+    if (!changed) return;
+
+    last_updated_ = std::chrono::steady_clock::now();
 
     auto clamp = [](double v) {
         return std::max(-1.0, std::min(1.0, v));
     };
 
-    if (delta.pleasure != 0.0)  current_.pleasure  = clamp(current_.pleasure  + delta.pleasure);
-    if (delta.arousal != 0.0)   current_.arousal   = clamp(current_.arousal   + delta.arousal);
-    if (delta.dominance != 0.0) current_.dominance = clamp(current_.dominance + delta.dominance);
-    if (delta.stability != 0.0) current_.stability = clamp(current_.stability + delta.stability);
-    if (delta.sociality != 0.0) current_.sociality = clamp(current_.sociality + delta.sociality);
-    if (delta.certainty != 0.0) current_.certainty = clamp(current_.certainty + delta.certainty);
+    // Print delta for each changed dimension
+    std::ostringstream oss;
+    oss << "\033[35m[Emotion]\033[0m ";
+
+    auto apply = [&](const char* label, double& current, double d) {
+        if (d == 0.0) return;
+        current = clamp(current + d);
+        oss << label << " " << std::showpos << std::fixed << std::setprecision(2)
+            << d << std::noshowpos << " → " << std::setprecision(2)
+            << current << "  ";
+    };
+
+    apply("P", current_.pleasure,  delta.pleasure);
+    apply("A", current_.arousal,   delta.arousal);
+    apply("D", current_.dominance, delta.dominance);
+    apply("S", current_.stability, delta.stability);
+    apply("So", current_.sociality, delta.sociality);
+    apply("C", current_.certainty, delta.certainty);
+
+    std::cout << oss.str() << "\n";
 }
 
 double EmotionEngine::decay(double current, double baseline, double rate, double minutes) {

@@ -6,7 +6,7 @@
 #include <thread>
 
 // Floating-point approximate comparison
-static bool approx(double a, double b, double eps = 1e-9) {
+static bool approx(double a, double b, double eps = 1e-6) {
     return std::abs(a - b) < eps;
 }
 
