@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-namespace visionagent {
+namespace emotion {
 
 void ToolRegistry::register_tool(std::unique_ptr<Tool> tool) {
     std::string n = tool->name();
@@ -62,4 +62,4 @@ std::string ToolRegistry::execute(const std::string& name, const nlohmann::json&
     return result.dump();
 }
 
-} // namespace visionagent
+} // namespace emotion

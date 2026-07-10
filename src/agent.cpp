@@ -4,7 +4,7 @@
 #include <iostream>
 #include <sstream>
 
-namespace visionagent {
+namespace emotion {
 
 Agent::Agent(std::shared_ptr<LLMClient> client,
              std::shared_ptr<ToolRegistry> tools)
@@ -145,4 +145,4 @@ std::string Agent::run(const std::string& user_input) {
     return final_response;
 }
 
-} // namespace visionagent
+} // namespace emotion

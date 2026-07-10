@@ -5,7 +5,7 @@
 #include <optional>
 #include <nlohmann/json.hpp>
 
-namespace visionagent {
+namespace emotion {
 
 // A single part of a multimodal message content array.
 // For text: type="text", text=<the text>
@@ -112,4 +112,4 @@ struct ChatResult {
     std::string error_message;
 };
 
-} // namespace visionagent
+} // namespace emotion

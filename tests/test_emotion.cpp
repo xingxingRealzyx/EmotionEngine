@@ -12,7 +12,7 @@ static bool approx(double a, double b, double eps = 1e-6) {
 
 int main() {
     // Set up config with a known baseline
-    visionagent::EmotionConfig config;
+    emotion::EmotionConfig config;
     config.baseline.pleasure  = 0.2;
     config.baseline.arousal   = 0.1;
     config.baseline.dominance = 0.0;
@@ -21,7 +21,7 @@ int main() {
     config.baseline.certainty = 0.2;
     config.decay_rate = 0.01;
 
-    visionagent::EmotionEngine engine(config);
+    emotion::EmotionEngine engine(config);
 
     // Test 1: initial state equals baseline
     {
@@ -37,7 +37,7 @@ int main() {
 
     // Test 2: apply positive delta
     {
-        visionagent::EmotionVector delta;
+        emotion::EmotionVector delta;
         delta.pleasure = 0.3;
         delta.arousal  = 0.2;
         engine.apply_delta(delta);
@@ -51,7 +51,7 @@ int main() {
 
     // Test 3: apply negative delta
     {
-        visionagent::EmotionVector delta;
+        emotion::EmotionVector delta;
         delta.sociality = -0.3;
         delta.certainty = -0.1;
         engine.apply_delta(delta);
@@ -64,7 +64,7 @@ int main() {
 
     // Test 4: clamp to [-1, 1]
     {
-        visionagent::EmotionVector delta;
+        emotion::EmotionVector delta;
         delta.pleasure = -2.0;
         engine.apply_delta(delta);
 
@@ -75,7 +75,7 @@ int main() {
 
     // Test 5: zero delta does not change values
     {
-        visionagent::EmotionVector delta;
+        emotion::EmotionVector delta;
         auto before = engine.get_state();
         engine.apply_delta(delta);
         auto after = engine.get_state();
@@ -90,7 +90,7 @@ int main() {
         auto at_start = engine.get_state();
         assert(approx(at_start.pleasure, 0.2));
 
-        visionagent::EmotionVector delta;
+        emotion::EmotionVector delta;
         delta.pleasure = 0.6;
         engine.apply_delta(delta);
 

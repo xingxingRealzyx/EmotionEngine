@@ -5,7 +5,7 @@
 #include <vector>
 #include <functional>
 
-namespace visionagent {
+namespace emotion {
 
 // Callback for streaming events: (event) -> void
 // Return false to abort streaming early
@@ -45,4 +45,4 @@ private:
     static size_t write_callback(char* ptr, size_t size, size_t nmemb, void* userdata);
 };
 
-} // namespace visionagent
+} // namespace emotion

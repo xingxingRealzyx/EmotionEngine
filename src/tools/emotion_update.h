@@ -3,7 +3,7 @@
 #include "../tool.h"
 #include "../emotion_engine.h"
 
-namespace visionagent {
+namespace emotion {
 
 class EmotionUpdateTool : public Tool {
 public:
@@ -18,4 +18,4 @@ private:
     EmotionEngine& engine_;
 };
 
-} // namespace visionagent
+} // namespace emotion

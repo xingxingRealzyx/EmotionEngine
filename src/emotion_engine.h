@@ -5,7 +5,7 @@
 #include <chrono>
 #include <string>
 
-namespace visionagent {
+namespace emotion {
 
 class EmotionEngine {
 public:
@@ -40,4 +40,4 @@ private:
     static double decay(double current, double baseline, double rate, double minutes);
 };
 
-} // namespace visionagent
+} // namespace emotion

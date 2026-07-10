@@ -6,7 +6,7 @@
 #include <fstream>
 #include <iostream>
 
-namespace visionagent {
+namespace emotion {
 
 namespace {
 
@@ -119,4 +119,4 @@ Config resolve_config(const char* argv0,
     return cfg;
 }
 
-} // namespace visionagent
+} // namespace emotion

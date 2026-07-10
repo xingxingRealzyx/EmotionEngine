@@ -27,7 +27,7 @@ static void print_banner() {
               << "Type /exit to quit, /clear to reset\n\n";
 }
 
-static void print_emotion(const visionagent::EmotionEngine& engine) {
+static void print_emotion(const emotion::EmotionEngine& engine) {
     auto state = engine.get_state();
     std::cout << COLOR_CYAN
               << "[P=" << std::fixed << std::setprecision(2) << state.pleasure
@@ -39,12 +39,12 @@ static void print_emotion(const visionagent::EmotionEngine& engine) {
               << COLOR_RESET << "\n\n";
 }
 
-static void run_repl(visionagent::Agent& agent, visionagent::EmotionEngine& engine) {
+static void run_repl(emotion::Agent& agent, emotion::EmotionEngine& engine) {
     print_banner();
     std::string line;
     while (true) {
         agent.set_system_prompt(
-            std::string(visionagent::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
+            std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
 
         std::cout << COLOR_GREEN "> " COLOR_RESET << std::flush;
         if (!std::getline(std::cin, line)) break;
@@ -91,19 +91,19 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    auto cfg = visionagent::resolve_config(argv[0], config_path, model_override);
+    auto cfg = emotion::resolve_config(argv[0], config_path, model_override);
 
-    visionagent::EmotionEngine engine(cfg.emotion);
+    emotion::EmotionEngine engine(cfg.emotion);
 
-    auto client = std::make_shared<visionagent::LLMClient>();
+    auto client = std::make_shared<emotion::LLMClient>();
     client->set_api_key(cfg.api_key);
     client->set_base_url(cfg.base_url);
     client->set_model(cfg.model);
 
-    auto tools = std::make_shared<visionagent::ToolRegistry>();
-    tools->register_tool(std::make_unique<visionagent::EmotionUpdateTool>(engine));
+    auto tools = std::make_shared<emotion::ToolRegistry>();
+    tools->register_tool(std::make_unique<emotion::EmotionUpdateTool>(engine));
 
-    visionagent::Agent agent(client, tools);
+    emotion::Agent agent(client, tools);
     agent.set_max_tool_rounds(10);
 
     bool is_pipe = !isatty(STDIN_FILENO);
@@ -114,7 +114,7 @@ int main(int argc, char* argv[]) {
             input.pop_back();
         if (input.empty()) return 0;
         agent.set_system_prompt(
-            std::string(visionagent::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
+            std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
         agent.run(input);
         std::cout << "\n";
     } else {

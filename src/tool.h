@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 
-namespace visionagent {
+namespace emotion {
 
 // Abstract base class for tools
 class Tool {
@@ -58,4 +58,4 @@ private:
     std::unordered_map<std::string, Tool*> tool_map_;
 };
 
-} // namespace visionagent
+} // namespace emotion

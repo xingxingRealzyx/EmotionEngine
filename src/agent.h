@@ -8,7 +8,7 @@
 #include <vector>
 #include <memory>
 
-namespace visionagent {
+namespace emotion {
 
 class Agent {
 public:
@@ -55,4 +55,4 @@ Your current emotional state is shown below. It updates automatically.
    "I don't have emotions" or "as an AI..."
 )";
 
-} // namespace visionagent
+} // namespace emotion

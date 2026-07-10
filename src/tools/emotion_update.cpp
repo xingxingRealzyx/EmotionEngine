@@ -1,6 +1,6 @@
 #include "emotion_update.h"
 
-namespace visionagent {
+namespace emotion {
 
 std::string EmotionUpdateTool::description() const {
     return "ALWAYS call alongside your text reply. Apply deltas reflecting "
@@ -75,4 +75,4 @@ std::string EmotionUpdateTool::execute(const nlohmann::json& args) {
     return j.dump();
 }
 
-} // namespace visionagent
+} // namespace emotion

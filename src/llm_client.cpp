@@ -10,7 +10,7 @@
 #include <map>
 #include <mutex>
 
-namespace visionagent {
+namespace emotion {
 
 // Cap on how much of the raw response body we keep for error reporting
 static constexpr size_t RAW_BODY_CAP = 8192;
@@ -356,4 +356,4 @@ ChatResult LLMClient::chat(
     return result;
 }
 
-} // namespace visionagent
+} // namespace emotion

@@ -7,7 +7,7 @@
 #include <iostream>
 #include <sstream>
 
-namespace visionagent {
+namespace emotion {
 
 EmotionEngine::EmotionEngine(const EmotionConfig& config)
     : baseline_(config.baseline)
@@ -101,4 +101,4 @@ void EmotionEngine::reset() {
     last_updated_ = std::chrono::steady_clock::now();
 }
 
-} // namespace visionagent
+} // namespace emotion

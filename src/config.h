@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace visionagent {
+namespace emotion {
 
 // Six-dimensional emotion vector
 struct EmotionVector {
@@ -34,4 +34,4 @@ Config resolve_config(const char* argv0,
                       const std::string& explicit_config_path,
                       const std::string& model_override);
 
-} // namespace visionagent
+} // namespace emotion
