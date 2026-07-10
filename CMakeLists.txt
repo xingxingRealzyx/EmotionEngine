@@ -11,8 +11,10 @@ set(SOURCES
     src/main.cpp
     src/config.cpp
     src/agent.cpp
+    src/emotion_engine.cpp
     src/llm_client.cpp
     src/tool.cpp
+    src/tools/emotion_update.cpp
     third_party/mini-yaml/yaml/Yaml.cpp
 )
 
@@ -30,4 +32,14 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     target_compile_options(emotionengine PRIVATE -Wall -Wextra -Wpedantic)
     set_source_files_properties(third_party/mini-yaml/yaml/Yaml.cpp
         PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+
+# Tests
+add_executable(test_emotion tests/test_emotion.cpp src/emotion_engine.cpp)
+target_include_directories(test_emotion PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/third_party
+)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(test_emotion PRIVATE -Wall -Wextra -Wpedantic)
 endif()

@@ -20,12 +20,16 @@ bool file_exists(const std::string& path) {
     return ifs.good();
 }
 
-// Reads config.yaml under an "openai:" key:
+// Reads config.yaml:
 //   openai:
 //     api_key: sk-...
 //     base_url: https://api.deepseek.com
 //     model: deepseek-chat
-// Missing keys are left untouched in cfg (caller applies fallbacks).
+//   emotion:
+//     decay_rate: 0.01
+//     baseline:
+//       pleasure: 0.2
+//       ...
 void load_config_file(const std::string& path, Config& cfg) {
     Yaml::Node root;
     try {
@@ -43,6 +47,19 @@ void load_config_file(const std::string& path, Config& cfg) {
     if (!api_key.empty()) cfg.api_key = api_key;
     if (!base_url.empty()) cfg.base_url = base_url;
     if (!model.empty()) cfg.model = model;
+
+    // Emotion config
+    Yaml::Node& emotion = root["emotion"];
+    auto decay_rate = emotion["decay_rate"].As<double>(cfg.emotion.decay_rate);
+    cfg.emotion.decay_rate = decay_rate;
+
+    Yaml::Node& baseline = emotion["baseline"];
+    cfg.emotion.baseline.pleasure  = baseline["pleasure"].As<double>(0.2);
+    cfg.emotion.baseline.arousal   = baseline["arousal"].As<double>(0.1);
+    cfg.emotion.baseline.dominance = baseline["dominance"].As<double>(0.0);
+    cfg.emotion.baseline.stability = baseline["stability"].As<double>(0.3);
+    cfg.emotion.baseline.sociality = baseline["sociality"].As<double>(0.4);
+    cfg.emotion.baseline.certainty = baseline["certainty"].As<double>(0.2);
 }
 
 // Default location: one level above the binary's directory. The binary

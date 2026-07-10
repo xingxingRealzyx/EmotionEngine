@@ -1,10 +1,20 @@
-# Copy this file to config.yaml (in the project root, or next to the
-# visionagent binary) and fill in your key. config.yaml is gitignored.
+# Copy this file to config.yaml and fill in your key.
+# config.yaml is gitignored.
 #
-# All fields are optional except api_key. Env vars OPENAI_API_KEY /
-# OPENAI_BASE_URL / OPENAI_MODEL, if set, override these values.
+# Env vars OPENAI_API_KEY / OPENAI_BASE_URL / OPENAI_MODEL, if set,
+# override the openai.* values below.
 
 openai:
   api_key: sk-your-key-here
-  base_url: https://api.openai.com   # e.g. https://api.deepseek.com for DeepSeek
-  model: gpt-4o                       # vision model required (e.g. MiniMax-M3, gpt-4o)
+  base_url: https://api.openai.com
+  model: gpt-4o              # must be a capable chat model
+
+emotion:
+  decay_rate: 0.01             # per minute, toward baseline (~30min to settle)
+  baseline:                    # factory personality ("warm & friendly")
+    pleasure:   0.2
+    arousal:    0.1
+    dominance:  0.0
+    stability:  0.3
+    sociality:  0.4
+    certainty:  0.2
