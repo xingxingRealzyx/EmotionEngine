@@ -31,7 +31,7 @@ void EmotionEngine::apply_delta(const EmotionVector& delta) {
 
     // Print delta for each changed dimension
     std::ostringstream oss;
-    oss << "\033[35m[Emotion]\033[0m ";
+    oss << "\n\033[35m[Emotion]\033[0m ";
 
     auto apply = [&](const char* label, double& current, double d) {
         if (d == 0.0) return;
