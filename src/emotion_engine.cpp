@@ -21,7 +21,11 @@ void EmotionEngine::apply_delta(const EmotionVector& delta) {
     bool changed = delta.pleasure != 0.0 || delta.arousal != 0.0 ||
                    delta.dominance != 0.0 || delta.stability != 0.0 ||
                    delta.sociality != 0.0 || delta.certainty != 0.0;
-    if (!changed) return;
+
+    if (!changed) {
+        std::cout << "\n\n\033[35m[Emotion]\033[0m —\n" << std::flush;
+        return;
+    }
 
     last_updated_ = std::chrono::steady_clock::now();
 
