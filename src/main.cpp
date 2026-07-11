@@ -18,39 +18,14 @@
 
 // ---- emotion extraction ----
 
-static const char* EMOTION_EXTRACT_PROMPT = R"(
-Analyze the emotional impact of the user message on the assistant.
-Current emotional state is shown below. Output ONLY a single-line JSON
-with deltas (small values, typically 0.05–0.20 for normal interactions).
-Extreme deltas (>0.5) only for intense emotional content.
-
-{"pleasure_delta":0.0,"arousal_delta":0.0,"dominance_delta":0.0,"stability_delta":0.0,"sociality_delta":0.0,"certainty_delta":0.0}
-)";
-
-static void extract_and_apply_emotion(
-    std::shared_ptr<emotion::LLMClient> client,
-    emotion::EmotionEngine& engine,
-    const std::string& user_msg,
-    const std::string& reply)
-{
-    std::string prompt = std::string(EMOTION_EXTRACT_PROMPT)
-        + "\n" + engine.prompt_suffix()
-        + "\nUser message: " + user_msg
-        + "\nAssistant reply: " + reply;
-
-    std::vector<emotion::Message> msgs;
-    msgs.push_back(emotion::Message::user(prompt));
-
-    auto schema = nlohmann::json::array();  // no tools
-    auto result = client->chat(msgs, schema, [](const emotion::StreamEvent&) {
-        return true;  // swallow streaming output
-    });
-
-    if (!result.success || result.content.empty()) return;
-
-    // Parse the JSON response
+// Parse the emotion-delta JSON the model appended after its reply (extracted
+// from the ###EMOTION### marker inside agent.run) and apply it. No extra API
+// call — this is the same single response the user already saw.
+static void apply_emotion_json(emotion::EmotionEngine& engine,
+                               const std::string& json_str) {
+    if (json_str.empty()) return;  // model omitted the marker this turn
     try {
-        auto j = nlohmann::json::parse(result.content);
+        auto j = nlohmann::json::parse(json_str);
         emotion::EmotionVector delta;
         delta.pleasure  = j.value("pleasure_delta",  0.0);
         delta.arousal   = j.value("arousal_delta",   0.0);
@@ -88,8 +63,7 @@ static void print_emotion(const emotion::EmotionEngine& engine) {
 
 static std::string run_repl(
     emotion::Agent& agent,
-    emotion::EmotionEngine& engine,
-    std::shared_ptr<emotion::LLMClient> client)
+    emotion::EmotionEngine& engine)
 {
     print_banner();
     std::string line, last_reply;
@@ -105,7 +79,7 @@ static std::string run_repl(
         if (line.empty()) continue;
         std::cout << "\n";
         last_reply = agent.run(line);
-        extract_and_apply_emotion(client, engine, line, last_reply);
+        apply_emotion_json(engine, agent.last_emotion_json());
         std::cout << "\n\n";
     }
     return last_reply;
@@ -162,10 +136,10 @@ int main(int argc, char* argv[]) {
         agent.set_system_prompt(
             std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
         auto reply = agent.run(input);
-        extract_and_apply_emotion(client, engine, input, reply);
+        apply_emotion_json(engine, agent.last_emotion_json());
         std::cout << "\n";
     } else {
-        run_repl(agent, engine, client);
+        run_repl(agent, engine);
     }
     return 0;
 }
