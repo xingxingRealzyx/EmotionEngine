@@ -14,7 +14,6 @@ set(SOURCES
     src/emotion_engine.cpp
     src/llm_client.cpp
     src/tool.cpp
-    src/tools/emotion_update.cpp
     third_party/mini-yaml/yaml/Yaml.cpp
 )
 

@@ -95,25 +95,8 @@ std::string Agent::run(const std::string& user_input) {
             break;
         }
 
-        // Separate emotion_update from other tool calls
-        std::vector<ToolCall> real_tools;
-        for (const auto& tc : result.tool_calls) {
-            if (tc.name == "emotion_update") {
-                // Silently execute and apply — no UI, no tool_result roundtrip
-                try {
-                    nlohmann::json args;
-                    if (!tc.arguments.empty()) {
-                        args = nlohmann::json::parse(tc.arguments);
-                    }
-                    tools_->execute("emotion_update", args);
-                } catch (...) {}
-            } else {
-                real_tools.push_back(tc);
-            }
-        }
-
-        // If only emotion_update was called, accept text as final response
-        if (real_tools.empty()) {
+        // No tool calls → accept the text as the final response
+        if (result.tool_calls.empty()) {
             if (!result.content.empty()) {
                 history_.push_back(Message::assistant(result.content));
                 final_response = result.content;
@@ -121,11 +104,11 @@ std::string Agent::run(const std::string& user_input) {
             break;
         }
 
-        Message assistant_msg = Message::assistant_tool_calls(real_tools, result.content);
+        Message assistant_msg = Message::assistant_tool_calls(result.tool_calls, result.content);
         history_.push_back(assistant_msg);
         llm_messages.push_back(assistant_msg);
 
-        auto tool_results = execute_tools(real_tools);
+        auto tool_results = execute_tools(result.tool_calls);
         for (const auto& tr : tool_results) {
             history_.push_back(tr);
             llm_messages.push_back(tr);

@@ -217,8 +217,9 @@ ChatResult LLMClient::chat(
     body["stream"] = true;
     body["thinking"]["type"] = "disabled";
     // Note: tool_choice is intentionally NOT set here.
-    // Emotion extraction is done via a separate follow-up API call
-    // in agent.cpp to guarantee 100% reliability across all API providers.
+    // Emotion extraction is done via a separate follow-up API call in
+    // main.cpp (extract_and_apply_emotion) to guarantee reliability across
+    // all API providers — MiniMax silently ignores tool_choice.
     auto msgs_json = nlohmann::json::array();
     for (const auto& msg : messages) {
         nlohmann::json m;
