@@ -216,9 +216,6 @@ ChatResult LLMClient::chat(
     body["model"] = model_;
     body["stream"] = true;
     body["thinking"]["type"] = "disabled";
-    // Note: tool_choice is intentionally NOT set here (MiniMax silently
-    // ignores it). Emotion deltas ride along in the same response via the
-    // ###EMOTION### marker, which agent.run strips from the visible text.
     auto msgs_json = nlohmann::json::array();
     for (const auto& msg : messages) {
         nlohmann::json m;

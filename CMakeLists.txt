@@ -13,7 +13,6 @@ set(SOURCES
     src/agent.cpp
     src/emotion_engine.cpp
     src/llm_client.cpp
-    src/tool.cpp
     third_party/mini-yaml/yaml/Yaml.cpp
 )
 

@@ -60,8 +60,57 @@ EmotionEngine::EmotionEngine(const EmotionConfig& config)
     : baseline_(config.baseline)
     , current_(config.baseline)
     , decay_rate_(config.decay_rate)
-    , last_updated_(std::chrono::steady_clock::now())
+    , last_delta_time_(std::chrono::steady_clock::now())
+    , last_decay_time_(last_delta_time_)
 {
+    decay_thread_ = std::thread(&EmotionEngine::decay_loop, this);
+}
+
+EmotionEngine::~EmotionEngine() {
+    running_ = false;
+    if (decay_thread_.joinable()) {
+        decay_thread_.join();
+    }
+}
+
+void EmotionEngine::decay_loop() {
+    using namespace std::chrono;
+    while (running_) {
+        std::this_thread::sleep_for(milliseconds(500));
+
+        auto now = steady_clock::now();
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        auto elapsed = duration_cast<duration<double>>(now - last_decay_time_).count();
+        double minutes = elapsed / 60.0;
+
+        if (minutes > 0.0) {
+            current_.pleasure  = decay(current_.pleasure,  baseline_.pleasure,  decay_rate_, minutes);
+            current_.arousal   = decay(current_.arousal,   baseline_.arousal,   decay_rate_, minutes);
+            current_.dominance = decay(current_.dominance, baseline_.dominance, decay_rate_, minutes);
+            current_.stability = decay(current_.stability, baseline_.stability, decay_rate_, minutes);
+            current_.sociality = decay(current_.sociality, baseline_.sociality, decay_rate_, minutes);
+            current_.certainty = decay(current_.certainty, baseline_.certainty, decay_rate_, minutes);
+        }
+        last_decay_time_ = now;
+    }
+}
+
+void EmotionEngine::apply_json_delta(const nlohmann::json& j) {
+    EmotionVector delta;
+    auto read = [&](const char* key) -> double {
+        if (j.contains(key) && j[key].is_number()) {
+            return j[key].get<double>();
+        }
+        return 0.0;
+    };
+    delta.pleasure  = read("pleasure_delta");
+    delta.arousal   = read("arousal_delta");
+    delta.dominance = read("dominance_delta");
+    delta.stability = read("stability_delta");
+    delta.sociality = read("sociality_delta");
+    delta.certainty = read("certainty_delta");
+    apply_delta(delta);
 }
 
 void EmotionEngine::apply_delta(const EmotionVector& delta) {
@@ -69,19 +118,22 @@ void EmotionEngine::apply_delta(const EmotionVector& delta) {
                    delta.dominance != 0.0 || delta.stability != 0.0 ||
                    delta.sociality != 0.0 || delta.certainty != 0.0;
 
+    std::lock_guard<std::mutex> lock(mutex_);
+
     if (!changed) {
         std::cout << "\n\n\033[35m[Emotion]\033[0m —\n"
                   << render_bars(current_) << std::flush;
         return;
     }
 
-    last_updated_ = std::chrono::steady_clock::now();
+    last_delta_time_ = std::chrono::steady_clock::now();
+    last_decay_time_ = last_delta_time_;  // reset decay timer on delta
 
     auto clamp = [](double v) {
         return std::max(-1.0, std::min(1.0, v));
     };
 
-    // Print delta for each changed dimension
+    // Build delta + bar chart under the lock so current_ is consistent.
     std::ostringstream oss;
     oss << "\n\n\033[35m[Emotion]\033[0m ";
 
@@ -110,47 +162,37 @@ double EmotionEngine::decay(double current, double baseline, double rate, double
 }
 
 EmotionVector EmotionEngine::get_state() const {
-    auto now = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::duration<double>>(
-        now - last_updated_).count();
-    double minutes = elapsed / 60.0;
-
-    EmotionVector state;
-    state.pleasure  = decay(current_.pleasure,  baseline_.pleasure,  decay_rate_, minutes);
-    state.arousal   = decay(current_.arousal,   baseline_.arousal,   decay_rate_, minutes);
-    state.dominance = decay(current_.dominance, baseline_.dominance, decay_rate_, minutes);
-    state.stability = decay(current_.stability, baseline_.stability, decay_rate_, minutes);
-    state.sociality = decay(current_.sociality, baseline_.sociality, decay_rate_, minutes);
-    state.certainty = decay(current_.certainty, baseline_.certainty, decay_rate_, minutes);
-    return state;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return current_;
 }
 
 std::string EmotionEngine::prompt_suffix() const {
-    auto state = get_state();
+    std::lock_guard<std::mutex> lock(mutex_);
 
-    // Compute elapsed for display
     auto now = std::chrono::steady_clock::now();
     auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        now - last_updated_).count();
+        now - last_delta_time_).count();
 
     std::ostringstream oss;
     oss << "\n## Current Emotional State\n"
-        << "  P(Pleasure):  " << std::fixed << std::setprecision(2) << state.pleasure
-        << "  A(Arousal):   " << state.arousal
-        << "  D(Dominance): " << state.dominance << "\n"
-        << "  S(Stability): " << state.stability
-        << "  So(Sociality):" << state.sociality
-        << "  C(Certainty): " << state.certainty << "\n"
-        << "  Last updated: " << elapsed << "s ago"
-        << " (baseline decay: " << std::setprecision(3)
+        << "  P(Pleasure):  " << std::fixed << std::setprecision(2) << current_.pleasure
+        << "  A(Arousal):   " << current_.arousal
+        << "  D(Dominance): " << current_.dominance << "\n"
+        << "  S(Stability): " << current_.stability
+        << "  So(Sociality):" << current_.sociality
+        << "  C(Certainty): " << current_.certainty << "\n"
+        << "  Last delta:   " << elapsed << "s ago"
+        << " (decay: " << std::setprecision(3)
         << decay_rate_ << "/min)\n";
 
     return oss.str();
 }
 
 void EmotionEngine::reset() {
+    std::lock_guard<std::mutex> lock(mutex_);
     current_ = baseline_;
-    last_updated_ = std::chrono::steady_clock::now();
+    last_delta_time_ = std::chrono::steady_clock::now();
+    last_decay_time_ = last_delta_time_;
 }
 
 } // namespace emotion

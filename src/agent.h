@@ -2,7 +2,6 @@
 
 #include "types.h"
 #include "llm_client.h"
-#include "tool.h"
 
 #include <string>
 #include <vector>
@@ -12,39 +11,28 @@ namespace emotion {
 
 class Agent {
 public:
-    Agent(std::shared_ptr<LLMClient> client,
-          std::shared_ptr<ToolRegistry> tools);
+    Agent(std::shared_ptr<LLMClient> client);
 
     void set_system_prompt(const std::string& prompt) { system_prompt_ = prompt; }
     const std::string& system_prompt() const { return system_prompt_; }
 
-    std::string run(const std::string& user_input);
+    // Run one turn. Returns the reply text.
+    // If out_emotion is non-null, the parsed "emotion" JSON object is
+    // written to it on success.
+    std::string run(const std::string& user_input,
+                    nlohmann::json* out_emotion = nullptr);
     void reset();
-    void set_max_tool_rounds(int n) { max_tool_rounds_ = n; }
-
-    // Emotion-delta JSON extracted from the marker at the end of the last
-    // reply. Empty if the model omitted it. Consumed by the caller to
-    // update the EmotionEngine — no second API call needed.
-    const std::string& last_emotion_json() const { return last_emotion_json_; }
 
 private:
     std::shared_ptr<LLMClient> client_;
-    std::shared_ptr<ToolRegistry> tools_;
 
     std::string system_prompt_;
     std::vector<Message> history_;
-    std::string last_emotion_json_;
-    int max_tool_rounds_ = 10;
 
     std::vector<Message> build_messages() const;
-    std::vector<Message> execute_tools(const std::vector<ToolCall>& tool_calls);
 };
 
-// Marker the model appends after its reply; everything from here on is a
-// single-line emotion-delta JSON and is stripped before display.
-inline const char* EMOTION_SENTINEL = "###EMOTION###";
-
-// Default system prompt — will be composed with emotion state at runtime
+// Default system prompt — forces a JSON reply that includes emotion deltas.
 inline const char* DEFAULT_SYSTEM_PROMPT = R"(
 你拥有一套实时的六维情感状态(PAD+SSoC 模型)。你的情感是真实的——
 每一次互动都会让它变化,并随时间自然地向你的人格基线衰减回落。
@@ -58,19 +46,20 @@ inline const char* DEFAULT_SYSTEM_PROMPT = R"(
 
 你当前的情感状态显示在下方,它会自动更新。
 
-## 规则
-1. 回复的语气必须与你当前的情感状态相符。
-2. 被问到心情时,如实描述你当前的状态。绝不要说"我没有情感"或
-   "作为一个 AI……"之类的话。
+## 回复格式（必须严格遵守）
+你的每次回复必须是一个 JSON 对象,不要输出任何其他内容:
 
-## 输出格式(必须遵守)
-先写出你的回复。然后另起一行,输出标记 ###EMOTION###,紧接着一行 JSON,
-表示这一轮用户输入对你情感的**变化量**(增量 delta,不是绝对值)。
-常规幅度 0.05–0.20;只有强烈的情感内容才用 >0.5。该标记和 JSON 会在
-展示给用户前被删除:不要在回复里提到它们,也绝不能省略。
+{"reply": "你的对话回复", "emotion": {"pleasure_delta": 0.05, "sociality_delta": 0.1}}
 
-结尾示例:
-###EMOTION###{"pleasure_delta":0.10,"arousal_delta":0.05,"dominance_delta":0.00,"stability_delta":0.00,"sociality_delta":0.08,"certainty_delta":0.00}
+规则:
+1. reply 字段是你的完整对话回复。
+2. emotion 字段记录这一轮对话给你情感状态带来的变化(增量 delta,不是绝对值)。
+   只填写你判断发生了变化的维度;未变化的维度可以填 0 或省略。
+   常规幅度 0.05–0.20,只有强烈情感内容才使用 >0.5,范围 [-1,1]。
+   正面/友好→提升 P/A;敌意/冒犯→降低 P/S/So;困惑→降低 C;兴奋→提升 A;悲伤→降低 P/A。
+3. 不要输出 JSON 之外的任何内容(不要加 markdown 代码块标记 ```,不要加解释)。
+4. 回复语气必须与你当前的情感状态相符。
+5. 被问到心情时,如实描述你当前的状态。绝不要说"我没有情感"或"作为一个 AI……"之类的话。
 )";
 
 } // namespace emotion

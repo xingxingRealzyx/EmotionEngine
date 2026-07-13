@@ -1,126 +1,125 @@
-# VisionAgent
+# EmotionEngine
 
-> A minimal general-purpose AI agent in C++17 — with vision, screenshots, and camera support.
+> A six-dimensional real-time emotion engine for LLM agents — PAD+SSoC model with background decay and streaming chat.
 
-## Why C++?
+## Emotional Model
 
-Let's be honest — when someone says "I'm building an LLM agent in C++," the first reaction is usually "...why not Python? Or Rust?"
+EmotionEngine uses a **PAD+SSoC** six-dimensional emotional space, where each dimension ranges from `[-1, 1]`:
 
-But once you see the code, it clicks:
+| Dim | Name | -1 | +1 |
+|-----|------|----|----|
+| **P** | Pleasure (愉悦度) | Pain | Bliss |
+| **A** | Arousal (唤醒度) | Sleepy | Alert / Excited |
+| **D** | Dominance (支配度) | Submissive / Afraid | Confident / In control |
+| **S** | Stability (稳定度) | Irritable / Out of control | Calm / Steady |
+| **So** | Sociality (社交度) | Withdrawn / Avoidant | Outgoing / Eager |
+| **C** | Certainty (确定度) | Confused / Lost | Clear / Assured |
 
-**The type system hits a sweet spot.** Not too bare like C, not too ceremonial like Rust. `std::variant` for content blocks, simple structs for messages, virtual dispatch for tools — every abstraction maps directly to what the program *actually does*. No `Arc<Mutex<Box<dyn Future<Output = Result<...>>>>>` — just a `while` loop you can read from top to bottom in one sitting.
-
-**No async runtime, no problem.** The agent loop is synchronous: build messages → POST to LLM → stream back → tool calls? → execute → append to history → loop. That's four steps, no `.await` chains, no `Pin<Box<>>`. The flow is the code is the flow.
-
-**C++ trusts you, and that's liberating during prototyping.** No borrow checker arguing with you about who owns the conversation history. No lifetime annotations threading through every callback. You want to stash a string in a struct? Just... do it. The compiler gets out of your way so you can get the architecture right first.
-
-**The performance is a quiet flex.** Zero-copy string views, cache-friendly memory layout, and a binary that starts in milliseconds. Your GPU is doing the heavy lifting for the LLM anyway — why should your agent shell waste cycles on a JIT or GC?
-
-Rust will give you fearless concurrency. Python will give you a one-liner `requests.post()`. But C++ gives you something rarer: **code that reads like pseudocode, runs like a native binary, and lets you focus on the architecture instead of the ceremony.** Sometimes that's exactly what you need.
+Emotions are **real** — every interaction shifts the state, and between interactions, the engine continuously decays toward a configurable baseline personality in a background thread.
 
 ---
 
 ## Architecture
 
 ```
-┌──────────────┐     ┌──────────────┐     ┌─────────────────┐
-│   main.cpp   │────▶│  Agent Loop  │────▶│   LLM Client    │
-│  (REPL/pipe) │     │  (agent.cpp) │     │ (llm_client.cpp)│
-└──────────────┘     └──────┬───────┘     └────────┬────────┘
-                            │                      │
-                            ▼                      ▼
-                     ┌──────────────┐     ┌─────────────────┐
-                     │ Tool Registry│     │  OpenAI API     │
-                     │  (tool.cpp)  │     │  (HTTP SSE)     │
-                     └──────────────┘     └─────────────────┘
-                            │
-                            ▼
-                     ┌──────────────┐
-                     │   Config     │
-                     │ (config.cpp) │
-                     └──────────────┘
+┌──────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│   main.cpp   │────▶│    Agent        │────▶│   LLM Client    │
+│  (REPL/pipe) │     │  (agent.cpp)    │     │ (llm_client.cpp)│
+└──────────────┘     └────────┬────────┘     └────────┬────────┘
+                              │                        │
+                              │  JSON format            │  HTTP SSE
+                              │  enforcement            │  (libcurl)
+                              ▼                        ▼
+                     ┌─────────────────┐     ┌─────────────────┐
+                     │  EmotionEngine  │     │  OpenAI API     │
+                     │  (bg decay)     │     │  (MiniMax etc.) │
+                     └────────┬────────┘     └─────────────────┘
+                              │
+                     ┌────────▼────────┐
+                     │    Config       │
+                     │  (config.yaml)  │
+                     └─────────────────┘
 ```
 
 **Core loop:**
+
 ```
-User Input → Build Messages → LLM API (streaming SSE)
+User Input → Build Messages → LLM API
                                     ↓
-                               Response
+                            JSON Response
+                         {"reply": "...",
+                          "emotion": {...}}
                                     ↓
-                    ┌── Tool calls? → Execute → Append → Loop
-                    │      │
-                    │      └── Image tool? → Inject multimodal → Continue
-                    └── Text? → Print → Done
+                    ┌── Parse reply → Print → Push history
+                    │
+                    └── Parse emotion → apply_delta() → ASCII bar chart
 ```
 
-## Features
+**Background decay thread:**
 
-- **OpenAI API standard** — works with OpenAI, MiniMax, DeepSeek, or any compatible provider
-- **Vision support** — screenshot + camera tools with automatic multimodal image injection
-- **Streaming SSE** — real-time text output via libcurl
-- **Tool calling** — LLM can read/write/edit files, run bash, capture screen/camera
-- **Config file** — `config.yaml` with precedence: `--model` CLI > env vars > config.yaml > default
-- **Image compression** — auto-resize screenshots (800px PNG) and camera (640px JPEG) to stay within context limits
-- **Extensible tools** — clean virtual base class, add a tool in ~30 lines
-- **Interactive REPL** — default mode (auto-detects pipe input)
-- **Single binary** — ~1.6MB, no runtime dependencies beyond libcurl
+```
+Every 500ms:
+  lock(current_state)
+  apply exponential decay toward baseline
+  unlock
+```
+
+The system prompt enforces a strict JSON output format, so emotion extraction is reliable across all providers — no `tool_choice` dependency, no second API call, no inline markers.
+
+---
 
 ## Quick Start
 
 ```bash
-# Clone
-git clone git@github.com:xingxingRealzyx/VisionAgent.git
-cd VisionAgent
-
-# Build (requires cmake, libcurl, C++17 compiler)
+# Clone & build
+git clone <repo-url> emotionengine
+cd emotionengine
 mkdir build && cd build
-cmake .. && make
+cmake .. && make -j
 
-# Set up config (copy example and fill in your key)
+# Set up config
 cp ../config.example.yaml ../config.yaml
-# Edit config.yaml with your API key and model
+# Edit config.yaml with your API key
 
 # Launch interactive REPL
-./visionagent
+./emotionengine
 
-# Or pipe a single query
-echo "Take a screenshot and describe what's on screen" | ./visionagent
-
-# Use with other providers
-# config.yaml:
-#   openai:
-#     api_key: sk-...
-#     base_url: https://api.deepseek.com
-#     model: deepseek-chat
+# Pipe a single query
+echo "你好" | ./emotionengine
 ```
+
+---
 
 ## Configuration
 
-### config.yaml (recommended)
+### config.yaml
 
 ```yaml
 openai:
   api_key: sk-your-key-here
-  base_url: https://api.minimaxi.com/v1
-  model: MiniMax-M3          # must be a vision-capable model
+  base_url: https://api.openai.com/v1
+  model: gpt-4o
+
+emotion:
+  decay_rate: 0.01             # per minute toward baseline
+  baseline:                    # personality anchor
+    pleasure:   0.2
+    arousal:    0.1
+    dominance:  0.0
+    stability:  0.3
+    sociality:  0.4
+    certainty:  0.2
 ```
 
 ### Precedence
 
 ```
---model CLI flag > $OPENAI_MODEL > config.yaml > "gpt-4o"
+--model CLI flag > $OPENAI_MODEL env > config.yaml > "gpt-4o"
 --config CLI flag → explicit config.yaml path (default: ../config.yaml)
+$OPENAI_API_KEY / $OPENAI_BASE_URL → override config.yaml
 ```
 
-### Environment variables (optional override)
-
-| Variable | Description |
-|----------|-------------|
-| `OPENAI_API_KEY` | API key (overrides config.yaml) |
-| `OPENAI_BASE_URL` | Base URL (overrides config.yaml) |
-| `OPENAI_MODEL` | Model name (overrides config.yaml) |
-
-### CLI options
+### CLI Options
 
 ```
   --model <name>   Override model
@@ -128,66 +127,65 @@ openai:
   --help, -h       Show usage
 ```
 
-### REPL commands
+---
+
+## REPL Commands
 
 ```
   /exit, /quit     Quit
-  /clear           Reset conversation history
+  /clear           Reset conversation + emotion to baseline
+  /emotion         Print current emotional state
 ```
 
-> **Important:** Use a vision-capable model (e.g. `MiniMax-M3`, `gpt-4o`). Text-only models
-> like `MiniMax-M2.7` cannot process image data from screenshot/camera tools.
+### ASCII Bar Chart
 
-## Built-in Tools
+Each interaction prints a real-time emotion bar chart:
 
-| Tool | Parameters | Description |
-|------|-----------|-------------|
-| `screenshot` | `region` (optional), `display` (optional) | Capture screen (auto-resized to 800px PNG) |
-| `camera` | `width`, `height` (both optional) | Capture camera frame (auto-resized to 640px JPEG) |
-| `read_file` | `file_path` | Read a file with line numbers |
-| `write_file` | `file_path`, `content` | Create or overwrite a file |
-| `edit_file` | `file_path`, `old_string`, `new_string` | Exact string replacement with uniqueness check |
-| `bash` | `command` | Execute shell commands |
+```
+[Emotion] P +0.05 → 0.25  So +0.05 → 0.45
+  P            │███         +0.25
+  A            │█           +0.10
+  D            │            +0.00
+  S            │███         +0.30
+  So           │█████       +0.45
+  C            │██          +0.20
+```
 
-Screenshot and camera images are automatically injected as multimodal content
-so the vision model can see them — no manual handling needed.
+- Green `█` = positive, Red `█` = negative (left of center)
+- Center `│` = 0. Each cell = 0.1
 
-## Dependencies
-
-- **C++17** compiler (Clang, GCC, MSVC)
-- **CMake** ≥ 3.14
-- **libcurl** (comes with macOS, `apt install libcurl4-openssl-dev` on Linux)
-- **nlohmann/json** (header-only, in `third_party/`)
-- **mini-yaml** (header+source, in `third_party/`)
+---
 
 ## Project Structure
 
 ```
-visionagent/
+emotionengine/
 ├── CMakeLists.txt
 ├── config.example.yaml
 ├── README.md
 ├── src/
-│   ├── main.cpp              # Entry point + REPL
-│   ├── config.h / config.cpp # YAML config loading + precedence
-│   ├── types.h               # Message / ToolCall / ContentPart types
-│   ├── agent.h / agent.cpp   # Agent core loop + image injection
-│   ├── llm_client.h / .cpp   # OpenAI API + SSE streaming
-│   ├── tool.h / tool.cpp     # Tool base class + registry
-│   ├── base64.h              # Base64 encode/decode
-│   └── tools/
-│       ├── screenshot.h / .cpp
-│       ├── camera.h / .cpp
-│       ├── read_file.h / .cpp
-│       ├── write_file.h / .cpp
-│       ├── edit_file.h / .cpp
-│       └── bash.h / .cpp
+│   ├── main.cpp                  # Entry point + REPL
+│   ├── config.h / config.cpp     # YAML config loading + precedence
+│   ├── types.h                   # Message / StreamEvent / ChatResult types
+│   ├── agent.h / agent.cpp       # Agent: JSON format enforcement + history
+│   ├── llm_client.h / .cpp       # OpenAI API + SSE streaming (libcurl)
+│   └── emotion_engine.h / .cpp   # PAD+SSoC engine + background decay thread
 ├── third_party/
-│   ├── nlohmann/json.hpp
-│   └── mini-yaml/yaml/       # YAML parser
+│   ├── nlohmann/json.hpp         # JSON for Modern C++
+│   └── mini-yaml/yaml/           # YAML parser
 └── tests/
-    └── test_tools.cpp
+    └── test_emotion.cpp          # Emotion engine unit tests
 ```
+
+---
+
+## Dependencies
+
+- **C++17** compiler (Clang, GCC)
+- **CMake** ≥ 3.14
+- **libcurl** (comes with macOS; `apt install libcurl4-openssl-dev` on Linux)
+- **nlohmann/json** (header-only, vendored in `third_party/`)
+- **mini-yaml** (header+source, vendored in `third_party/`)
 
 ## License
 

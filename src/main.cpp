@@ -2,7 +2,6 @@
 #include "config.h"
 #include "emotion_engine.h"
 #include "llm_client.h"
-#include "tool.h"
 
 #include <iomanip>
 #include <iostream>
@@ -15,27 +14,6 @@
 #define COLOR_BOLD    "\033[1m"
 #define COLOR_CYAN    "\033[36m"
 #define COLOR_GREEN   "\033[32m"
-
-// ---- emotion extraction ----
-
-// Parse the emotion-delta JSON the model appended after its reply (extracted
-// from the ###EMOTION### marker inside agent.run) and apply it. No extra API
-// call — this is the same single response the user already saw.
-static void apply_emotion_json(emotion::EmotionEngine& engine,
-                               const std::string& json_str) {
-    if (json_str.empty()) return;  // model omitted the marker this turn
-    try {
-        auto j = nlohmann::json::parse(json_str);
-        emotion::EmotionVector delta;
-        delta.pleasure  = j.value("pleasure_delta",  0.0);
-        delta.arousal   = j.value("arousal_delta",   0.0);
-        delta.dominance = j.value("dominance_delta", 0.0);
-        delta.stability = j.value("stability_delta", 0.0);
-        delta.sociality = j.value("sociality_delta", 0.0);
-        delta.certainty = j.value("certainty_delta", 0.0);
-        engine.apply_delta(delta);
-    } catch (...) {}
-}
 
 // ---- UI ----
 
@@ -78,8 +56,11 @@ static std::string run_repl(
         if (line == "/emotion") { print_emotion(engine); continue; }
         if (line.empty()) continue;
         std::cout << "\n";
-        last_reply = agent.run(line);
-        apply_emotion_json(engine, agent.last_emotion_json());
+        nlohmann::json emotion_delta;
+        last_reply = agent.run(line, &emotion_delta);
+        if (!emotion_delta.empty()) {
+            engine.apply_json_delta(emotion_delta);
+        }
         std::cout << "\n\n";
     }
     return last_reply;
@@ -122,9 +103,7 @@ int main(int argc, char* argv[]) {
     client->set_base_url(cfg.base_url);
     client->set_model(cfg.model);
 
-    auto tools = std::make_shared<emotion::ToolRegistry>();
-    emotion::Agent agent(client, tools);
-    agent.set_max_tool_rounds(10);
+    emotion::Agent agent(client);
 
     bool is_pipe = !isatty(STDIN_FILENO);
     if (is_pipe) {
@@ -135,8 +114,11 @@ int main(int argc, char* argv[]) {
         if (input.empty()) return 0;
         agent.set_system_prompt(
             std::string(emotion::DEFAULT_SYSTEM_PROMPT) + engine.prompt_suffix());
-        auto reply = agent.run(input);
-        apply_emotion_json(engine, agent.last_emotion_json());
+        nlohmann::json emotion_delta;
+        agent.run(input, &emotion_delta);
+        if (!emotion_delta.empty()) {
+            engine.apply_json_delta(emotion_delta);
+        }
         std::cout << "\n";
     } else {
         run_repl(agent, engine);
